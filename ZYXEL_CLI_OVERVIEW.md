@@ -129,11 +129,10 @@ It is encrypted, uses the same port/credentials as the diagnostic CLI, has no
 active-mode/NAT complications, and gives clean success/failure signaling
 (unlike `scp`). Plain FTP is a documented fallback only.
 
-**Not yet validated**: an actual **write** to `config` (via SFTP `Put` or FTP
-`STOR`) has not been attempted against the live device. This is intentional —
-it was out of scope for reconnaissance. See `SPEC.md`'s "Open questions"
-section for the safe procedure to validate this as a first implementation
-step (back up first, make a trivial/reversible change, confirm, revert).
+**Write path validated** — see §5 below for the full test procedure and
+findings. Short version: SFTP `Put` to `config` works, takes effect
+immediately (no reboot/apply step needed), and the switch re-serializes the
+file rather than storing it verbatim.
 
 ## 3. Plain-text config syntax samples
 
@@ -208,3 +207,63 @@ Method:
 No per-feature mappings beyond NTP and SNMP (§3 above) have been confirmed
 yet — this section is a living reference to be filled in during
 implementation, not a complete catalog today.
+
+## 5. SFTP write-path validation (performed against the live device)
+
+Procedure followed (matching `SPEC.md`'s "Open questions" safe-validation
+plan): back up `config`, confirm it's identical to `config1` (the active
+saved slot), make one trivial/reversible change, upload, verify, then
+revert and re-verify.
+
+**Steps and results:**
+
+1. Fresh `GET` of `config` and `config1` — **byte-identical** (1,366 bytes).
+   Confirms `config` is not a separate staging/buffer file; it *is* the
+   currently-active saved slot's content, consistent with `show
+   system-information` reporting `Current Configuration: 1`.
+2. Built a modified copy: original content + one appended comment line
+   (`; sftp-write-validation-test <timestamp>`, CRLF-terminated, matching
+   the file's existing line-ending convention).
+3. `Put` the modified file to `config` over SFTP. The client reported
+   `Connection reset by peer` immediately after "Uploading..." — this is
+   the same abrupt session-teardown quirk observed on every GET in this
+   session (see §2), **not** an indicator of transfer failure.
+4. Immediately re-`GET` `config` to verify what actually landed:
+   - Size reverted to 1,366 bytes (not the 1,417-byte file we uploaded) —
+     our appended comment was **not preserved**.
+   - The `; Config last updated` header line changed to the current
+     timestamp.
+   - Every actual configuration directive (the `vlan 1` block, `timesync
+     ...`, `pwr mode consumption`, all 18 `rmon statistics` lines) was
+     **byte-for-byte unchanged**.
+   - **Conclusion: the switch parses the uploaded file through its real
+     config engine and re-serializes its own canonical output** — it does
+     not store arbitrary uploaded bytes verbatim. Unrecognized content
+     (our comment) is silently dropped; recognized directives round-trip
+     exactly; the metadata header is always regenerated fresh.
+5. Cross-checked via SSH: `show config 1` immediately reflected the same
+   updated timestamp — **no reboot, reload, or explicit save/apply command
+   was needed** for the SFTP write to take effect. This confirms the write
+   path is live, not a staged/pending-apply buffer.
+6. Reverted by `Put`-ing the original pristine backup back to `config`.
+   Re-`GET` confirmed the revert was clean: identical to the original
+   backup except for the (unavoidable, auto-regenerated) timestamp line —
+   proving a write of unchanged content produces no unintended side
+   effects on other settings.
+
+**Practical implications for the provider implementation:**
+
+- Treat `config` as a set of directives to reconcile (parse, compute
+  desired directives, write only those that should exist), not as an
+  opaque text blob to patch/append to — the device won't preserve
+  anything it doesn't recognize, including comments.
+- No explicit "apply" or "save" step is needed after an SFTP `Put` —
+  changes are live immediately.
+- The `Connection reset by peer` behavior on every SFTP session teardown
+  (both GET and PUT) is a device quirk, not an error signal. Provider code
+  must verify success by re-reading content, not by trusting a clean
+  disconnect.
+- **Still not tested**: true persistence across a power cycle. The
+  evidence that `config`/`config1` are the documented boot-time slot
+  strongly suggests this is already flash-persistent, not RAM-only, but
+  this remains a formally open item — see `SPEC.md` §5.

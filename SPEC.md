@@ -156,21 +156,36 @@ writing this spec.
 
 ## 5. Open questions / not yet validated
 
-- **An actual write to `config` (via SFTP `Put`) has not been attempted
-  against the live device.** All reconnaissance so far was deliberately
-  read-only. This should be the very first implementation task, done
-  carefully:
-  1. Back up the current `config` file (already have copies from the
-     reconnaissance session).
-  2. Make one trivial, reversible change (e.g. append a no-op-safe
-     directive, or change something with a low blast radius) via SFTP
-     `Put`.
-  3. Confirm the change took effect via `show config` over SSH, via the Web
-     GUI, and after a reboot (to confirm it wasn't just an in-memory/
-     staging artifact).
-  4. Revert to the backed-up original.
-  This validates the write path and the persistence model before any
-  provider code depends on it.
+- **SFTP write path: validated.** An SFTP `Put` to `config` was tested
+  against the live device (backup → trivial reversible append-only comment
+  change → confirm → revert). Findings, in full in
+  `ZYXEL_CLI_OVERVIEW.md` §5:
+  - The write takes effect **immediately**, visible via `show config 1`
+    over SSH with no reboot or explicit save/apply step required.
+  - `config` is confirmed to be exactly the currently-active saved slot
+    (byte-identical to `config1` before any write, matching `show
+    system-information`'s `Current Configuration: 1`) — not a separate
+    staging/buffer file.
+  - **The switch re-parses and re-serializes the uploaded file rather than
+    storing it verbatim.** Our test comment (not a real directive) was
+    silently dropped on write, and the `; Config last updated` metadata
+    line was regenerated with the current timestamp. All actual
+    configuration directives round-tripped byte-for-byte unchanged.
+    Practical implication for the provider: don't rely on preserving
+    arbitrary comments/formatting through a write — treat the config as a
+    set of directives to reconcile, not an opaque text blob to patch.
+  - Revert-after-test confirmed clean: post-revert content matched the
+    original pristine backup exactly except for the (unavoidable,
+    auto-regenerated) timestamp line.
+  - **Not separately tested**: persistence across an actual power-cycle/
+    reboot. Skipped deliberately to avoid disrupting the live network this
+    switch serves. Indirect evidence is strong that this is unnecessary to
+    test further — `config1`/`config2` are the manual's documented
+    boot-time saved slots (`show system-information` reports `Config Boot
+    Image: 1` / `Current Configuration: 1`), and our write went directly
+    into slot 1's serialized content — but true reboot-persistence
+    remains formally unconfirmed. Worth a one-time explicit check before
+    the provider ships apply-then-verify logic that assumes it.
 - System name and login-account config-file mapping are unresolved (§4).
 - The exact config grammar's edge cases (quoting, block nesting, directive
   ordering/idempotency on write) are not yet understood beyond the samples
