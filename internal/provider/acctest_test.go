@@ -149,7 +149,7 @@ func testAccExampleConfig(t *testing.T, relPath string) string {
 	// the repo root.
 	examplesDir := filepath.Join(filepath.Dir(thisFile), "..", "..", "examples")
 
-	data, err := os.ReadFile(filepath.Join(examplesDir, relPath))
+	data, err := os.ReadFile(filepath.Join(examplesDir, relPath)) //nolint:gosec // relPath is always a hardcoded literal from test call sites, never external input
 	if err != nil {
 		t.Fatalf("testAccExampleConfig: reading examples/%s: %v", relPath, err)
 	}

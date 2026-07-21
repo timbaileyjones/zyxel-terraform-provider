@@ -60,7 +60,7 @@ resource "zyxel_ntp" "closet" {
 // Terraform, whose provider instance is already torn down by this point) to
 // confirm the timesync directive is actually gone, not just absent from
 // state.
-func testAccCheckNTPDestroy(s *terraform.State) error {
+func testAccCheckNTPDestroy(_ *terraform.State) error {
 	cfg, err := acctestDeviceConfigFromEnv()
 	if err != nil {
 		return err

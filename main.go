@@ -1,3 +1,5 @@
+// Command terraform-provider-zyxel is the plugin binary Terraform launches
+// to talk to Zyxel XMG1915-family managed switches.
 package main
 
 import (

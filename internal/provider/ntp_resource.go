@@ -24,11 +24,14 @@ type NTPResource struct {
 	registry *zyxelclient.Registry
 }
 
+// NewNTPResource is the resource.Resource constructor registered with the
+// provider.
 func NewNTPResource() resource.Resource {
 	return &NTPResource{}
 }
 
-func (r *NTPResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+// Metadata sets the resource type name to "zyxel_ntp".
+func (r *NTPResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_ntp"
 }
 
@@ -38,7 +41,8 @@ type ntpModel struct {
 	Servers types.List   `tfsdk:"servers"`
 }
 
-func (r *NTPResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
+// Schema defines the zyxel_ntp resource's attributes.
+func (r *NTPResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Manages NTP time synchronization on a Zyxel switch (the `timesync server ...` / `timesync ntp` config directives).",
 		Attributes: map[string]schema.Attribute{
@@ -59,7 +63,8 @@ func (r *NTPResource) Schema(ctx context.Context, req resource.SchemaRequest, re
 	}
 }
 
-func (r *NTPResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+// Configure receives the shared *zyxelclient.Registry from the provider.
+func (r *NTPResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	if req.ProviderData == nil {
 		return
 	}
@@ -71,6 +76,8 @@ func (r *NTPResource) Configure(ctx context.Context, req resource.ConfigureReque
 	r.registry = registry
 }
 
+// Create writes the planned NTP servers to the device and reads them back
+// into state.
 func (r *NTPResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan ntpModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -86,6 +93,7 @@ func (r *NTPResource) Create(ctx context.Context, req resource.CreateRequest, re
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
+// Read refreshes state from the device's current timesync directives.
 func (r *NTPResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	var state ntpModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
@@ -124,6 +132,8 @@ func (r *NTPResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
+// Update writes the plan's new NTP servers to the device and reads them
+// back into state, same as Create.
 func (r *NTPResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan ntpModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -139,6 +149,7 @@ func (r *NTPResource) Update(ctx context.Context, req resource.UpdateRequest, re
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
+// Delete removes the timesync directives from the device's config.
 func (r *NTPResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var state ntpModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
@@ -165,8 +176,9 @@ func (r *NTPResource) Delete(ctx context.Context, req resource.DeleteRequest, re
 	}
 }
 
+// ImportState treats the import ID as the device name, e.g.
+// `terraform import zyxel_ntp.example closet_switch`.
 func (r *NTPResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	// `terraform import zyxel_ntp.example closet_switch`
 	resource.ImportStatePassthroughID(ctx, path.Root("device"), req, resp)
 }
 

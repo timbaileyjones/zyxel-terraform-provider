@@ -32,7 +32,8 @@ func New(version string) func() provider.Provider {
 	}
 }
 
-func (p *ZyxelProvider) Metadata(ctx context.Context, req provider.MetadataRequest, resp *provider.MetadataResponse) {
+// Metadata sets the provider type name to "zyxel".
+func (p *ZyxelProvider) Metadata(_ context.Context, _ provider.MetadataRequest, resp *provider.MetadataResponse) {
 	resp.TypeName = "zyxel"
 	resp.Version = p.version
 }
@@ -51,7 +52,8 @@ type zyxelProviderModel struct {
 	Devices []deviceModel `tfsdk:"device"`
 }
 
-func (p *ZyxelProvider) Schema(ctx context.Context, req provider.SchemaRequest, resp *provider.SchemaResponse) {
+// Schema defines the provider's device {} block.
+func (p *ZyxelProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Manages Zyxel XMG1915-family managed switches.",
 		Blocks: map[string]schema.Block{
@@ -87,6 +89,8 @@ func (p *ZyxelProvider) Schema(ctx context.Context, req provider.SchemaRequest, 
 	}
 }
 
+// Configure validates the configured device {} blocks and builds the
+// zyxelclient.Registry shared with every resource and data source.
 func (p *ZyxelProvider) Configure(ctx context.Context, req provider.ConfigureRequest, resp *provider.ConfigureResponse) {
 	var data zyxelProviderModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
@@ -134,13 +138,15 @@ func (p *ZyxelProvider) Configure(ctx context.Context, req provider.ConfigureReq
 	resp.ResourceData = registry
 }
 
-func (p *ZyxelProvider) Resources(ctx context.Context) []func() resource.Resource {
+// Resources lists the provider's managed resources.
+func (p *ZyxelProvider) Resources(_ context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewNTPResource,
 	}
 }
 
-func (p *ZyxelProvider) DataSources(ctx context.Context) []func() datasource.DataSource {
+// DataSources lists the provider's data sources.
+func (p *ZyxelProvider) DataSources(_ context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
 		NewSystemInfoDataSource,
 	}

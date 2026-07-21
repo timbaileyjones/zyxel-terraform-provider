@@ -19,11 +19,14 @@ type SystemInfoDataSource struct {
 	registry *zyxelclient.Registry
 }
 
+// NewSystemInfoDataSource is the datasource.DataSource constructor
+// registered with the provider.
 func NewSystemInfoDataSource() datasource.DataSource {
 	return &SystemInfoDataSource{}
 }
 
-func (d *SystemInfoDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
+// Metadata sets the data source type name to "zyxel_system_info".
+func (d *SystemInfoDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_system_info"
 }
 
@@ -37,7 +40,8 @@ type systemInfoModel struct {
 	MACAddress      types.String `tfsdk:"mac_address"`
 }
 
-func (d *SystemInfoDataSource) Schema(ctx context.Context, req datasource.SchemaRequest, resp *datasource.SchemaResponse) {
+// Schema defines the zyxel_system_info data source's attributes.
+func (d *SystemInfoDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Reads identifying information from a switch via `show system-information`.",
 		Attributes: map[string]schema.Attribute{
@@ -68,7 +72,8 @@ func (d *SystemInfoDataSource) Schema(ctx context.Context, req datasource.Schema
 	}
 }
 
-func (d *SystemInfoDataSource) Configure(ctx context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
+// Configure receives the shared *zyxelclient.Registry from the provider.
+func (d *SystemInfoDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
 	if req.ProviderData == nil {
 		return
 	}
@@ -80,6 +85,8 @@ func (d *SystemInfoDataSource) Configure(ctx context.Context, req datasource.Con
 	d.registry = registry
 }
 
+// Read fetches system information from the device via `show
+// system-information`.
 func (d *SystemInfoDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
 	var data systemInfoModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
