@@ -17,38 +17,37 @@ func TestAccNTPResource_basic(t *testing.T) {
 		CheckDestroy:             testAccCheckNTPDestroy,
 		Steps: []resource.TestStep{
 			{
-				// Create.
-				Config: testAccProviderConfig() + `
-resource "zyxel_ntp" "test" {
-  device  = "acctest"
-  servers = ["0.pool.ntp.org", "1.pool.ntp.org"]
-}
-`,
+				// Create, using examples/resources/zyxel_ntp/resource.tf
+				// verbatim -- this step is what proves that example works,
+				// not just a lookalike of it.
+				Config: testAccExampleConfig(t, "resources/zyxel_ntp/resource.tf"),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("zyxel_ntp.test", "id", "acctest"),
-					resource.TestCheckResourceAttr("zyxel_ntp.test", "device", "acctest"),
-					resource.TestCheckResourceAttr("zyxel_ntp.test", "servers.#", "2"),
-					resource.TestCheckResourceAttr("zyxel_ntp.test", "servers.0", "0.pool.ntp.org"),
-					resource.TestCheckResourceAttr("zyxel_ntp.test", "servers.1", "1.pool.ntp.org"),
+					resource.TestCheckResourceAttr("zyxel_ntp.closet", "id", exampleDeviceName),
+					resource.TestCheckResourceAttr("zyxel_ntp.closet", "device", exampleDeviceName),
+					resource.TestCheckResourceAttr("zyxel_ntp.closet", "servers.#", "3"),
+					resource.TestCheckResourceAttr("zyxel_ntp.closet", "servers.0", "0.pool.ntp.org"),
+					resource.TestCheckResourceAttr("zyxel_ntp.closet", "servers.1", "1.pool.ntp.org"),
+					resource.TestCheckResourceAttr("zyxel_ntp.closet", "servers.2", "time.google.com"),
 				),
 			},
 			{
 				// Import.
-				ResourceName:      "zyxel_ntp.test",
+				ResourceName:      "zyxel_ntp.closet",
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
 			{
-				// Update.
+				// Update. Not sourced from examples/ -- this step exists to
+				// exercise update behavior, not to document anything.
 				Config: testAccProviderConfig() + `
-resource "zyxel_ntp" "test" {
-  device  = "acctest"
+resource "zyxel_ntp" "closet" {
+  device  = "closet_switch"
   servers = ["time.google.com"]
 }
 `,
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("zyxel_ntp.test", "servers.#", "1"),
-					resource.TestCheckResourceAttr("zyxel_ntp.test", "servers.0", "time.google.com"),
+					resource.TestCheckResourceAttr("zyxel_ntp.closet", "servers.#", "1"),
+					resource.TestCheckResourceAttr("zyxel_ntp.closet", "servers.0", "time.google.com"),
 				),
 			},
 			// Destroy happens implicitly at the end of the test case;
@@ -74,7 +73,7 @@ func testAccCheckNTPDestroy(s *terraform.State) error {
 	}
 
 	if _, present := zyxelclient.GetTimesyncServers(config); present {
-		return fmt.Errorf("zyxel_ntp.test still has timesync directives on the device after destroy")
+		return fmt.Errorf("zyxel_ntp.closet still has timesync directives on the device after destroy")
 	}
 
 	return nil

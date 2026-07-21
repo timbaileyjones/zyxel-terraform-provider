@@ -12,6 +12,8 @@ package provider_test
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"testing"
 
@@ -22,7 +24,12 @@ import (
 	"github.com/timbaileyjones/terraform-provider-zyxel/internal/zyxelclient"
 )
 
-const acctestDeviceName = "acctest"
+// exampleDeviceName matches the device name used throughout examples/ (see
+// examples/provider/provider.tf). Acceptance tests configure their test
+// provider with a device of this name specifically so that
+// testAccExampleConfig can feed examples/**/*.tf into a test step verbatim
+// -- the documented example and the tested example are the same file.
+const exampleDeviceName = "closet_switch"
 
 var testAccProtoV6ProviderFactories = map[string]func() (tfprotov6.ProviderServer, error){
 	"zyxel": providerserver.NewProtocol6WithError(provider.New("test")()),
@@ -89,7 +96,7 @@ func acctestDeviceConfigFromEnv() (zyxelclient.DeviceConfig, error) {
 	}
 
 	return zyxelclient.DeviceConfig{
-		Name:     acctestDeviceName,
+		Name:     exampleDeviceName,
 		Host:     host,
 		Port:     port,
 		Username: username,
@@ -120,5 +127,32 @@ provider "zyxel" {
     password = %q
   }
 }
-`, acctestDeviceName, os.Getenv("ZYXEL_ACCTEST_HOST"), os.Getenv("ZYXEL_ACCTEST_USERNAME"), os.Getenv("ZYXEL_ACCTEST_PASSWORD"))
+`, exampleDeviceName, os.Getenv("ZYXEL_ACCTEST_HOST"), os.Getenv("ZYXEL_ACCTEST_USERNAME"), os.Getenv("ZYXEL_ACCTEST_PASSWORD"))
+}
+
+// testAccExampleConfig reads a .tf file straight out of examples/ (the same
+// files tfplugindocs renders into the "Example Usage" section of the
+// generated docs) and returns it as the HCL body for a test step, prefixed
+// with testAccProviderConfig(). This is deliberate: it means an acceptance
+// test step is proof the documented example actually works, and any future
+// edit to an example that breaks compatibility fails a test instead of
+// silently going stale in docs/. relPath is relative to the examples/
+// directory, e.g. "resources/zyxel_ntp/resource.tf".
+func testAccExampleConfig(t *testing.T, relPath string) string {
+	t.Helper()
+
+	_, thisFile, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("testAccExampleConfig: unable to determine caller for locating examples/")
+	}
+	// This file lives in internal/provider/; examples/ is two levels up, at
+	// the repo root.
+	examplesDir := filepath.Join(filepath.Dir(thisFile), "..", "..", "examples")
+
+	data, err := os.ReadFile(filepath.Join(examplesDir, relPath))
+	if err != nil {
+		t.Fatalf("testAccExampleConfig: reading examples/%s: %v", relPath, err)
+	}
+
+	return testAccProviderConfig() + string(data)
 }
