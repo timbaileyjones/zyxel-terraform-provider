@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-`zyxel-terraform-provider` is a Terraform provider for the Zyxel XMG1915-18EP
+`terraform-provider-zyxel` is a Terraform provider for the Zyxel XMG1915-18EP
 (16-port 2.5G PoE++ managed switch) and firmware-family relatives (confirmed
 against the XMG1915-10EP's manual and a live 18EP's `show version` output —
 both report the same `V4.80(ACGQ.3)`-style ZyNOS versioning).

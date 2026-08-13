@@ -1,4 +1,4 @@
-# zyxel-terraform-provider
+# terraform-provider-zyxel
 
 A [Terraform](https://www.terraform.io/) provider for managing Zyxel managed
 switches, starting with the **Zyxel XMG1915-18EP** (16-Port 2.5G PoE++
