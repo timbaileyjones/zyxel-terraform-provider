@@ -55,7 +55,7 @@ type zyxelProviderModel struct {
 // Schema defines the provider's device {} block.
 func (p *ZyxelProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages Zyxel XMG1915-family managed switches.",
+		Description: "Manages Zyxel XMG1915-family (and similar 1915-series) switches over SSH/SFTP. Early versions are experimental; do not point this at a switch in the path to your ISP router until you have a spare lab device.",
 		Blocks: map[string]schema.Block{
 			"device": schema.ListNestedBlock{
 				Description: "One managed switch. Declare one block per switch; resources and data sources address a switch by its `name` here.",
@@ -142,6 +142,11 @@ func (p *ZyxelProvider) Configure(ctx context.Context, req provider.ConfigureReq
 func (p *ZyxelProvider) Resources(_ context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewNTPResource,
+		NewTimezoneResource,
+		NewHostnameResource,
+		NewSNMPResource,
+		NewSyslogResource,
+		NewVLANResource,
 	}
 }
 

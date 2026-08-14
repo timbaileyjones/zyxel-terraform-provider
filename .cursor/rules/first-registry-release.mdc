@@ -1,0 +1,19 @@
+---
+description: When tagging a first release, publishing to the Terraform Registry, setting up GPG, or working toward v0.1.0-alpha1, remind Tim he must sign in at registry.terraform.io with GitHub.
+globs: BACKLOG.md,CHANGELOG.md,.goreleaser.yml,.github/workflows/**,README.md
+alwaysApply: false
+---
+
+# First Registry release
+
+If this session is heading toward a first publish (GPG key, GitHub Release,
+`v0.1.0-alpha1` tag, GoReleaser, or "put it on the Registry"):
+
+Remind Tim, before cutting the tag, that he must sign in at
+https://registry.terraform.io with GitHub (`timbaileyjones`). There is no
+separate paid Terraform account and no HCP Terraform org is required.
+
+Order: GPG key + GitHub secrets → signed tag/release (do not tick GitHub's
+pre-release checkbox) → Publish → Provider on the Registry.
+
+Full notes live in `BACKLOG.md` under "Terraform Registry account".

@@ -9,11 +9,22 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"sync"
 	"time"
 
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 )
+
+// hostLocks serializes all SSH/SFTP operations per device address so two
+// Terraform resources (or an acceptance-test restore racing an apply) cannot
+// interleave GetConfig/PutConfig against the same switch.
+var hostLocks sync.Map // map[string]*sync.Mutex
+
+func lockFor(addr string) *sync.Mutex {
+	v, _ := hostLocks.LoadOrStore(addr, &sync.Mutex{})
+	return v.(*sync.Mutex)
+}
 
 // DeviceConfig holds the connection details for a single managed switch, as
 // configured in one `device {}` block of the provider schema.
@@ -70,6 +81,13 @@ func (c *Client) dial() (*ssh.Client, error) {
 // `config` file over SFTP). This is confirmed to be exactly the
 // currently-active saved slot, not a separate staging file.
 func (c *Client) GetConfig() ([]byte, error) {
+	mu := lockFor(c.cfg.addr())
+	mu.Lock()
+	defer mu.Unlock()
+	return c.getConfig()
+}
+
+func (c *Client) getConfig() ([]byte, error) {
 	conn, err := c.dial()
 	if err != nil {
 		return nil, err
@@ -101,11 +119,31 @@ func (c *Client) GetConfig() ([]byte, error) {
 // check specific directives, not assume a byte-identical round trip (see
 // ZYXEL_CLI_OVERVIEW.md §5).
 //
+// Writes are refused if they would drop VLAN 1, drop the VLAN 1 L3
+// interface, or disable SSH -- those changes can isolate the switch from
+// this provider and from the rest of the LAN. This client never touches
+// firmware slots (ras-0 / ras-1); only the `config` file is written.
+//
 // The device is known to reset the SSH connection abruptly at session
 // teardown even after a fully successful write, so only errors from the
 // write itself are treated as fatal here -- errors from closing the file
 // or the connection afterward are deliberately ignored.
 func (c *Client) PutConfig(data []byte) error {
+	mu := lockFor(c.cfg.addr())
+	mu.Lock()
+	defer mu.Unlock()
+
+	current, err := c.getConfig()
+	if err != nil {
+		return fmt.Errorf("read current config before write: %w", err)
+	}
+	if err := validateConfigWrite(current, data); err != nil {
+		return err
+	}
+	return c.putConfig(data)
+}
+
+func (c *Client) putConfig(data []byte) error {
 	conn, err := c.dial()
 	if err != nil {
 		return err
@@ -130,4 +168,38 @@ func (c *Client) PutConfig(data []byte) error {
 	_ = f.Close() // benign teardown error expected here; success is verified by the caller re-reading
 
 	return nil
+}
+
+// UpdateConfig reads the live config, applies mutate, refuses unsafe
+// results, writes, and re-reads so the caller sees what the switch
+// actually stored after re-serialization. A no-op mutate skips the write.
+func (c *Client) UpdateConfig(mutate func([]byte) ([]byte, error)) ([]byte, error) {
+	mu := lockFor(c.cfg.addr())
+	mu.Lock()
+	defer mu.Unlock()
+
+	current, err := c.getConfig()
+	if err != nil {
+		return nil, err
+	}
+
+	next, err := mutate(current)
+	if err != nil {
+		return nil, err
+	}
+	if string(current) == string(next) {
+		return current, nil
+	}
+	if err := validateConfigWrite(current, next); err != nil {
+		return nil, err
+	}
+	if err := c.putConfig(next); err != nil {
+		return nil, err
+	}
+
+	confirmed, err := c.getConfig()
+	if err != nil {
+		return nil, fmt.Errorf("write succeeded but re-read failed (device may have the new config): %w", err)
+	}
+	return confirmed, nil
 }

@@ -7,11 +7,13 @@
 against the XMG1915-10EP's manual and a live 18EP's `show version` output —
 both report the same `V4.80(ACGQ.3)`-style ZyNOS versioning).
 
-**Status: pre-code, spec phase.** No Go code, provider scaffolding, or
-`go.mod` exists yet. This document exists to record the architecture decision
-and v1 feature scope before implementation starts, based on hands-on
-reconnaissance against a live device (see `ZYXEL_CLI_OVERVIEW.md` for the full
-technical detail behind the summary below).
+**Status: implementation in progress, pre-Registry.** The SFTP config
+read/write path, `zyxel_ntp`, and `zyxel_system_info` exist. Timezone,
+hostname, SNMP enable, syslog, and a no-ports VLAN resource are implemented
+and unit-tested. Live acceptance tests wait for a spare GS1915-8 -- the
+closet XMG1915-18EP (192.168.7.177) is in the path to the ISP router and
+must not be used as a mutation target. This document still describes the
+original architecture decision and v1 feature catalog.
 
 ## 2. Architecture decision
 

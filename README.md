@@ -1,61 +1,90 @@
 # terraform-provider-zyxel
 
-A [Terraform](https://www.terraform.io/) provider for managing Zyxel managed
-switches, starting with the **Zyxel XMG1915-18EP** (16-Port 2.5G PoE++
-Compliant Managed Network Switch).
+A [Terraform](https://www.terraform.io/) provider for managing Zyxel 1915-series
+switches over SSH/SFTP, starting with the **XMG1915-18EP**.
 
-## Goal
+This is **experimental**. There is no Registry "beta" badge; the first published
+version will be a `0.x` / `-alpha` semver so Terraform will not auto-select it
+unless you pin the version. Do not point it at a switch that sits in the path
+to your ISP router until you have a spare lab device (a GS1915-8 is on the way
+for that).
 
-Enable declarative, version-controlled configuration of Zyxel managed
-network switches via Terraform — VLANs, port settings, PoE
-allocation, link aggregation, and other switch-level configuration that is
-otherwise managed through the device's web UI or CLI.
+## What it manages today
 
-The initial target device is the XMG1915-18EP, with an eye toward
-supporting similar Zyxel managed switch models where the underlying
-management API/CLI is compatible or close enough to share provider code.
+| Resource / data source | What it does | Notes |
+|---|---|---|
+| `zyxel_ntp` | NTP servers (`timesync`) | Proven against a live XMG1915 |
+| `zyxel_timezone` | UTC offset + DST enable | Unit-tested; live apply waits for lab switch |
+| `zyxel_hostname` | `hostname` directive | May be omitted from `config` at factory default |
+| `zyxel_snmp` | Enable/disable SNMP management | Not communities/traps |
+| `zyxel_syslog` | Enable + remote servers | Not type/facility filters |
+| `zyxel_vlan` | Create/name a VLAN with **no ports** | VLAN 1 is refused; no PVID/port assignment |
+| `zyxel_system_info` | `show system-information` | Read-only |
 
-## Status
+Writes go to the switch's plain-text `config` file over SFTP. The client
+refuses uploads that would drop VLAN 1, drop `interface vlan 1`, or disable
+SSH.
 
-Early scaffolding — no released functionality yet.
+## Example
+
+```terraform
+terraform {
+  required_providers {
+    zyxel = {
+      source  = "timbaileyjones/zyxel"
+      version = "0.1.0-alpha1" # pin a prerelease; do not use `>=`
+    }
+  }
+}
+
+provider "zyxel" {
+  device {
+    name     = "closet_switch"
+    host     = "192.168.7.177"
+    username = "admin"
+    password = var.closet_switch_password
+  }
+}
+```
+
+`192.168.7.177` is this lab's XMG1915-18EP. The `192.168.1.10` in `examples/`
+is a fake placeholder, not the live device.
 
 ## Testing
 
-There is no mock/fake transport for the switch -- acceptance tests run
-Create/Read/Update/Delete against a real device over SSH/SFTP. Because there
-is (at most) one live switch available, tests are not run in parallel, and
-the full device config is snapshotted before the run and restored
-afterward regardless of pass/fail, so a failed test doesn't leave the
-switch in a half-configured state.
+There is no mock transport. Acceptance tests (`TF_ACC=1`) talk to a real switch,
+are not parallel, and snapshot/restore the full config around the run.
 
-Unit tests (no live device required):
+**Do not run acceptance tests against a production-path switch.** Wait for the
+GS1915-8 lab device.
+
+Unit tests (no live device):
 
 ```sh
 go test ./...
 ```
 
-Acceptance tests (requires a live, reachable switch and `TF_ACC=1`):
+Acceptance tests (lab switch only):
 
 ```sh
 TF_ACC=1 \
-ZYXEL_ACCTEST_HOST=192.168.1.10 \
+ZYXEL_ACCTEST_HOST=192.168.x.x \
 ZYXEL_ACCTEST_USERNAME=admin \
 ZYXEL_ACCTEST_PASSWORD=... \
 go test ./internal/provider/... -v
 ```
 
-Environment variables:
+| Variable | Required | Description |
+|---|---|---|
+| `TF_ACC` | Yes | Enables acceptance tests. |
+| `ZYXEL_ACCTEST_HOST` | Yes | Lab switch management IP. |
+| `ZYXEL_ACCTEST_USERNAME` | Yes | Login username. |
+| `ZYXEL_ACCTEST_PASSWORD` | Yes | Login password. |
+| `ZYXEL_ACCTEST_PORT` | No | SSH/SFTP port, default 22. |
 
-| Variable                | Required | Description                                                                 |
-|--------------------------|----------|-------------------------------------------------------------------------------|
-| `TF_ACC`                | Yes      | Standard Terraform SDK/framework acceptance-test gate. Any non-empty value (conventionally `1`) enables acceptance tests; if unset, they're skipped rather than failed. |
-| `ZYXEL_ACCTEST_HOST`    | Yes      | IP address or hostname of the switch's management interface to test against. |
-| `ZYXEL_ACCTEST_USERNAME`| Yes      | Login username for that switch.                                              |
-| `ZYXEL_ACCTEST_PASSWORD`| Yes      | Login password for that switch.                                              |
-| `ZYXEL_ACCTEST_PORT`    | No       | SSH/SFTP port, if not the default `22`.                                      |
+## Releasing
 
-These are intentionally separate from the provider's own `device {}` block
-config: they're used both to generate the HCL each test step applies, and to
-talk to the switch directly outside of Terraform (config snapshot/restore in
-`TestMain`, and `CheckDestroy` verification that a destroyed resource is
-actually gone from the device, not just from Terraform state).
+Push a tag such as `v0.1.0-alpha1`. GitHub Actions + GoReleaser build, sign, and
+attach the Registry artifacts. You must first create an RSA/DSA GPG key, upload
+the public key to registry.terraform.io, and set `GPG_PRIVATE_KEY` + `PASSPHRASE`
+as GitHub Actions secrets. See `BACKLOG.md`.

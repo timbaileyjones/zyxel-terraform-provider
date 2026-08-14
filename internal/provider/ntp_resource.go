@@ -163,14 +163,10 @@ func (r *NTPResource) Delete(ctx context.Context, req resource.DeleteRequest, re
 		return
 	}
 
-	config, err := client.GetConfig()
+	_, err = client.UpdateConfig(func(config []byte) ([]byte, error) {
+		return zyxelclient.RemoveTimesync(config), nil
+	})
 	if err != nil {
-		resp.Diagnostics.AddError("Failed to read switch configuration", err.Error())
-		return
-	}
-
-	updated := zyxelclient.RemoveTimesync(config)
-	if err := client.PutConfig(updated); err != nil {
 		resp.Diagnostics.AddError("Failed to write switch configuration", err.Error())
 		return
 	}
@@ -201,21 +197,11 @@ func (r *NTPResource) applyAndRead(ctx context.Context, plan *ntpModel, diags *d
 		return
 	}
 
-	config, err := client.GetConfig()
+	confirmed, err := client.UpdateConfig(func(config []byte) ([]byte, error) {
+		return zyxelclient.SetTimesyncServers(config, servers), nil
+	})
 	if err != nil {
-		diags.AddError("Failed to read switch configuration", err.Error())
-		return
-	}
-
-	updated := zyxelclient.SetTimesyncServers(config, servers)
-	if err := client.PutConfig(updated); err != nil {
 		diags.AddError("Failed to write switch configuration", err.Error())
-		return
-	}
-
-	confirmed, err := client.GetConfig()
-	if err != nil {
-		diags.AddError("Failed to verify switch configuration after write", err.Error())
 		return
 	}
 
