@@ -1,4 +1,5 @@
 assets/
+DOCS/
 /bin/
 /docs-generated/
 *.tfvars

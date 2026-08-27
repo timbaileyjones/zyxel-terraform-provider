@@ -78,9 +78,30 @@ succeeds.
 
 ## Later (not needed for an alpha listing)
 
-- Login accounts (may not live in the SFTP `config` file).
-- SNMP communities / traps / v3 users.
-- Syslog type/facility filters.
-- VLAN port membership, tagging, PVID -- easy to isolate a network; only on
-  the lab switch, never auto-touch VLAN 1.
-- LAG, STP, PoE, QoS, AAA, firmware.
+Verified 2026-08-27 against `DOCS/GS1915-8-UG.pdf` (GS1915 Series User's
+Guide, V4.70 Ed.6, 03/2026 -- the correct manual for the actual lab device;
+`assets/XMG1915-10EP_V4.80_Ed1.pdf` is a different UI generation and its
+menu paths below don't apply to the GS1915-8). Suggested implementation
+order, easiest/highest-value first:
+
+- VLAN port membership, tagging, PVID -- extends the existing `zyxel_vlan`
+  resource. `VLAN > Configure a Static VLAN` (Sec 9.5) + `VLAN > Configure
+  VLAN Port Settings` (Sec 9.6). Only on the lab switch, never auto-touch
+  VLAN 1.
+- SNMP communities / traps / v3 users -- extends `zyxel_snmp`.
+  `Management > Access Control > Configure SNMP` (Sec 32.3), including SNMP
+  Trap Group (32.3.1) and SNMP User for v3 (32.3.3).
+- Syslog type/facility filters -- extends `zyxel_syslog`. `Management >
+  Syslog Setup` (Sec 35.2): per-category `Logging Type`/`Active` toggles,
+  `Facility`, and per-server `Log Level` (severity).
+- Login accounts (may not live in the SFTP `config` file -- check this
+  first). `Management > Access Control > Set Up Login Accounts` (Sec 32.4).
+  Note this same Access Control chapter also has Service Access Control
+  (32.5), Remote Management/trusted hosts (32.6), and Account Security
+  (32.7) if those ever become worth exposing too.
+- LAG (`Link Aggregation`, ch. 17), STP (`Spanning Tree Protocol`, ch. 13),
+  PoE (`Basic Setting > PoE Status`/`PoE Setup`, Sec 8.7 -- GS1915-8 has no
+  PoE ports, so this needs the -8EP/closet switch to test against, or a
+  unit-test-only implementation), QoS (`Queuing Method` ch. 20 +
+  `Differentiated Services` ch. 28 + `Bandwidth Control` ch. 14), AAA
+  (ch. 21), firmware (`Maintenance`, ch. 31).
