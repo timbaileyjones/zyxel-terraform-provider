@@ -6,8 +6,7 @@ switches over SSH/SFTP, starting with the **XMG1915-18EP**.
 This is **experimental**. There is no Registry "beta" badge; the first published
 version will be a `0.x` / `-alpha` semver so Terraform will not auto-select it
 unless you pin the version. Do not point it at a switch that sits in the path
-to your ISP router until you have a spare lab device (a GS1915-8 is on the way
-for that).
+to your ISP router -- a spare lab device (GS1915-8) is available for that.
 
 ## What it manages today
 
@@ -55,8 +54,9 @@ is a fake placeholder, not the live device.
 There is no mock transport. Acceptance tests (`TF_ACC=1`) talk to a real switch,
 are not parallel, and snapshot/restore the full config around the run.
 
-**Do not run acceptance tests against a production-path switch.** Wait for the
-GS1915-8 lab device.
+**Do not run acceptance tests against a production-path switch.** Use the
+GS1915-8 lab device (DHCP-assigned; check its current lease before running
+acceptance tests, since it isn't pinned to a static IP).
 
 Unit tests (no live device):
 
